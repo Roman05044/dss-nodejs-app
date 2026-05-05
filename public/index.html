@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Система підтримки прийняття рішень — аналіз інвестиційних альтернатив">
+    <title>СППР — Система підтримки прийняття рішень</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    <link rel="stylesheet" href="/css/styles.css">
+</head>
+<body>
+    <!-- Sidebar Navigation -->
+    <aside class="sidebar" id="sidebar">
+        <div class="sidebar-header">
+            <div class="logo">
+                <span class="logo-icon">📊</span>
+                <div>
+                    <h1>СППР</h1>
+                    <p class="logo-sub">Інвестиційний аналіз</p>
+                </div>
+            </div>
+        </div>
+        <nav class="nav-menu">
+            <button class="nav-btn active" data-tab="expertise" id="nav-expertise">
+                <span class="nav-icon">📁</span>
+                <span>Експертиза</span>
+            </button>
+            <button class="nav-btn" data-tab="model" id="nav-model">
+                <span class="nav-icon">⚙️</span>
+                <span>Модель та Дані</span>
+            </button>
+            <button class="nav-btn" data-tab="rules" id="nav-rules">
+                <span class="nav-icon">🔧</span>
+                <span>Правила</span>
+            </button>
+            <button class="nav-btn" data-tab="results" id="nav-results">
+                <span class="nav-icon">🏆</span>
+                <span>Результати</span>
+            </button>
+        </nav>
+        <div class="sidebar-footer">
+            <p>Лабораторна 1 СППР</p>
+            <p class="version">v2.0</p>
+        </div>
+    </aside>
+
+    <!-- Main Content -->
+    <main class="main-content">
+        <!-- Screen 1: Expertise -->
+        <section class="tab-content active" id="tab-expertise">
+            <div class="page-header">
+                <h2>📁 Експертиза</h2>
+                <p class="page-desc">Імпорт експертних оцінок та узгодження результатів</p>
+            </div>
+
+            <div class="grid-2">
+                <div class="card" id="card-import">
+                    <div class="card-header">
+                        <h3>Імпорт даних</h3>
+                    </div>
+                    <div class="card-body">
+                        <div class="drop-zone" id="drop-zone">
+                            <div class="drop-zone-content">
+                                <span class="drop-icon">📄</span>
+                                <p>Перетягніть CSV файл сюди</p>
+                                <p class="drop-hint">або натисніть для вибору файлу</p>
+                                <input type="file" id="csv-input" accept=".csv" hidden>
+                            </div>
+                        </div>
+                        <div id="import-status" class="status-msg hidden"></div>
+                    </div>
+                </div>
+
+                <div class="card" id="card-reconcile">
+                    <div class="card-header">
+                        <h3>Узгодження оцінок</h3>
+                    </div>
+                    <div class="card-body">
+                        <div class="method-selector">
+                            <label class="radio-card">
+                                <input type="radio" name="reconcile-method" value="arithmetic" checked>
+                                <div class="radio-content">
+                                    <strong>Середнє арифметичне</strong>
+                                    <p>Сума значень / кількість експертів</p>
+                                </div>
+                            </label>
+                            <label class="radio-card">
+                                <input type="radio" name="reconcile-method" value="median">
+                                <div class="radio-content">
+                                    <strong>Медіана</strong>
+                                    <p>Центральне значення відсортованого ряду</p>
+                                </div>
+                            </label>
+                            <label class="radio-card">
+                                <input type="radio" name="reconcile-method" value="delphi">
+                                <div class="radio-content">
+                                    <strong>Метод Делфі</strong>
+                                    <p>Ітеративне відсіювання викидів</p>
+                                </div>
+                            </label>
+                        </div>
+                        <button class="btn btn-primary" id="btn-reconcile" disabled>Узгодити оцінки</button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card mt-2" id="card-preview">
+                <div class="card-header">
+                    <h3>Попередній перегляд</h3>
+                    <button class="btn btn-sm btn-accent" id="btn-apply-weights" disabled>Застосувати як ваги</button>
+                </div>
+                <div class="card-body">
+                    <div class="table-wrap" id="preview-table-wrap">
+                        <p class="empty-state">Завантажте CSV файл для перегляду даних</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Screen 2: Model & Data -->
+        <section class="tab-content" id="tab-model">
+            <div class="page-header">
+                <h2>⚙️ Модель та Дані</h2>
+                <p class="page-desc">Управління альтернативами, критеріями та матрицею оцінювання</p>
+            </div>
+
+            <div class="grid-2">
+                <div class="card" id="card-alternatives">
+                    <div class="card-header">
+                        <h3>Альтернативи</h3>
+                        <button class="btn btn-sm btn-primary" id="btn-add-alt">+ Додати</button>
+                    </div>
+                    <div class="card-body">
+                        <div id="alternatives-list"></div>
+                    </div>
+                </div>
+
+                <div class="card" id="card-criteria">
+                    <div class="card-header">
+                        <h3>Критерії</h3>
+                        <button class="btn btn-sm btn-primary" id="btn-add-crit">+ Додати</button>
+                    </div>
+                    <div class="card-body">
+                        <div id="criteria-list"></div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card mt-2" id="card-matrix">
+                <div class="card-header">
+                    <h3>Матриця оцінювання</h3>
+                    <button class="btn btn-sm btn-accent" id="btn-save-matrix">💾 Зберегти</button>
+                </div>
+                <div class="card-body">
+                    <div class="table-wrap" id="matrix-table-wrap">
+                        <p class="empty-state">Додайте альтернативи та критерії</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Screen 3: Rules -->
+        <section class="tab-content" id="tab-rules">
+            <div class="page-header">
+                <h2>🔧 Експертна логіка (Правила)</h2>
+                <p class="page-desc">Порогові значення та правила IF-THEN</p>
+            </div>
+
+            <div class="grid-2">
+                <div class="card" id="card-thresholds">
+                    <div class="card-header">
+                        <h3>Порогові значення</h3>
+                    </div>
+                    <div class="card-body">
+                        <div id="thresholds-form"></div>
+                        <button class="btn btn-primary mt-1" id="btn-save-thresholds">Зберегти пороги</button>
+                        <div id="threshold-preview" class="mt-1"></div>
+                    </div>
+                </div>
+
+                <div class="card" id="card-rules-builder">
+                    <div class="card-header">
+                        <h3>Конструктор правил IF-THEN</h3>
+                    </div>
+                    <div class="card-body">
+                        <div class="rule-builder">
+                            <div class="rule-row">
+                                <span class="rule-label">IF</span>
+                                <select id="rule-field" class="input"></select>
+                                <select id="rule-op" class="input input-sm">
+                                    <option value=">">&gt;</option>
+                                    <option value="<">&lt;</option>
+                                    <option value=">=">&ge;</option>
+                                    <option value="<=">&le;</option>
+                                    <option value="==">=</option>
+                                    <option value="!=">≠</option>
+                                </select>
+                                <input type="number" id="rule-value" class="input input-sm" placeholder="Значення">
+                            </div>
+                            <div class="rule-row">
+                                <span class="rule-label">THEN</span>
+                                <select id="rule-action" class="input">
+                                    <option value="filter">Фільтрувати (видалити)</option>
+                                    <option value="adjust">Корегувати оцінку</option>
+                                </select>
+                                <input type="number" id="rule-adjust-val" class="input input-sm" placeholder="±" style="display:none">
+                            </div>
+                            <input type="text" id="rule-desc" class="input" placeholder="Опис правила (необов'язково)">
+                            <button class="btn btn-primary" id="btn-add-rule">Додати правило</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card mt-2" id="card-active-rules">
+                <div class="card-header">
+                    <h3>Активні правила</h3>
+                </div>
+                <div class="card-body">
+                    <div id="rules-list">
+                        <p class="empty-state">Правил поки немає</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Screen 4: Results -->
+        <section class="tab-content" id="tab-results">
+            <div class="page-header">
+                <h2>🏆 Результати та Аналіз</h2>
+                <p class="page-desc">Обчислення рішень, рейтинг та аналіз чутливості</p>
+            </div>
+
+            <div class="card" id="card-compute">
+                <div class="card-header">
+                    <h3>Метод згортки</h3>
+                </div>
+                <div class="card-body">
+                    <div class="method-toggle">
+                        <button class="toggle-btn active" data-method="SAW" id="btn-method-saw">Адитивна (SAW)</button>
+                        <button class="toggle-btn" data-method="MIN" id="btn-method-min">Обережна (MIN)</button>
+                        <button class="toggle-btn" data-method="WPM" id="btn-method-wpm">Мультиплікативна (WPM)</button>
+                        <button class="toggle-btn" data-method="ALL" id="btn-method-all">Порівняти всі</button>
+                    </div>
+                    <button class="btn btn-primary btn-lg mt-1" id="btn-calculate">🔢 Обчислити рішення</button>
+                </div>
+            </div>
+
+            <div class="grid-2 mt-2">
+                <div class="card" id="card-ranking">
+                    <div class="card-header"><h3>Рейтинг альтернатив</h3></div>
+                    <div class="card-body">
+                        <div id="ranking-table">
+                            <p class="empty-state">Натисніть "Обчислити рішення"</p>
+                        </div>
+                    </div>
+                </div>
+                <div class="card" id="card-chart">
+                    <div class="card-header"><h3>Візуалізація</h3></div>
+                    <div class="card-body">
+                        <canvas id="results-chart" height="250"></canvas>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card mt-2" id="card-explanation">
+                <div class="card-header"><h3>Пояснення рішення</h3></div>
+                <div class="card-body">
+                    <pre id="explanation-text" class="explanation-box">Пояснення з'явиться після обчислення</pre>
+                </div>
+            </div>
+
+            <div class="card mt-2" id="card-sensitivity">
+                <div class="card-header">
+                    <h3>Аналіз чутливості</h3>
+                </div>
+                <div class="card-body">
+                    <div class="sensitivity-controls">
+                        <select id="sensitivity-criterion" class="input"></select>
+                        <button class="btn btn-accent" id="btn-sensitivity">Аналізувати</button>
+                    </div>
+                    <canvas id="sensitivity-chart" height="250" class="mt-1"></canvas>
+                </div>
+            </div>
+
+            <div class="card mt-2" id="card-scenarios">
+                <div class="card-header">
+                    <h3>Сценарний аналіз</h3>
+                    <button class="btn btn-sm btn-primary" id="btn-save-scenario">💾 Зберегти поточний сценарій</button>
+                </div>
+                <div class="card-body">
+                    <div id="scenarios-list">
+                        <p class="empty-state">Збережених сценаріїв немає</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- Modal Template -->
+    <div class="modal-overlay" id="modal-overlay">
+        <div class="modal" id="modal">
+            <div class="modal-header">
+                <h3 id="modal-title">Заголовок</h3>
+                <button class="modal-close" id="modal-close">&times;</button>
+            </div>
+            <div class="modal-body" id="modal-body"></div>
+            <div class="modal-footer">
+                <button class="btn btn-ghost" id="modal-cancel">Скасувати</button>
+                <button class="btn btn-primary" id="modal-confirm">Підтвердити</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast Container -->
+    <div id="toast-container"></div>
+
+    <script src="/js/app.js"></script>
+    <script src="/js/expertise.js"></script>
+    <script src="/js/model.js"></script>
+    <script src="/js/rules.js"></script>
+    <script src="/js/results.js"></script>
+</body>
+</html>
