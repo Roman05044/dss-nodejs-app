@@ -19,15 +19,19 @@ document.querySelectorAll('.toggle-btn[data-method]').forEach(btn => {
 document.getElementById('btn-calculate').addEventListener('click', async () => {
     try {
         if (currentMethod === 'ALL') {
-            const allResults = await api('/analysis/calculate-all', { method: 'POST', body: {} });
-            renderComparisonResults(allResults);
+            const response = await api('/analysis/calculate-all', { method: 'POST', body: {} });
+            renderAppliedRules(response.appliedRules || []);
+            renderComparisonResults(response.methods);
             return;
         }
-        const results = await api('/analysis/calculate', { method: 'POST', body: { method: currentMethod } });
+        const response = await api('/analysis/calculate', { method: 'POST', body: { method: currentMethod } });
+        const results = response.results;
+        const appliedRules = response.appliedRules || [];
         currentResults = results;
+        renderAppliedRules(appliedRules);
         renderRanking(results);
         renderChart(results);
-        await generateExplanation(results, currentMethod);
+        await generateExplanation(results, currentMethod, appliedRules);
         toast(`Обчислення за методом ${currentMethod} завершено`, 'success');
     } catch (err) { toast(err.message, 'error'); }
 });
@@ -88,12 +92,26 @@ function renderComparisonResults(allResults) {
         data: { labels: altNames, datasets: methods.map(m => ({ label: m, data: altNames.map(name => { const r = allResults[m].find(x => x.name === name); return r ? r.score : 0; }), backgroundColor: (colors[m] || '#60a5fa') + '40', borderColor: colors[m] || '#60a5fa', borderWidth: 2, borderRadius: 6 })) },
         options: { responsive: true, plugins: { legend: { labels: { color: '#a0aec0' } }, tooltip: { backgroundColor: 'rgba(20,25,41,0.95)', titleColor: '#eef2ff', bodyColor: '#a0aec0', cornerRadius: 8 } }, scales: { y: { beginAtZero: true, grid: { color: 'rgba(68,76,106,0.2)' }, ticks: { color: '#a0aec0' } }, x: { grid: { display: false }, ticks: { color: '#a0aec0' } } } }
     });
-    document.getElementById('explanation-text').textContent = '📊 Порівняння всіх методів відображено вище. Перевірте стабільність рейтингу — якщо місця збігаються для всіх методів, рішення є надійним.';
+    document.getElementById('explanation-text').textContent = 'Порівняння всіх методів відображено вище. Перевірте стабільність рейтингу якщо місця збігаються для всіх методів, рішення є надійним.';
 }
 
-async function generateExplanation(results, method) {
+function renderAppliedRules(appliedRules) {
+    const container = document.getElementById('applied-rules-info');
+    if (!container) return;
+    if (!appliedRules.length) { container.innerHTML = ''; return; }
+    let html = `<div class="status-msg" style="background:rgba(251,191,36,0.1);border:1px solid rgba(251,191,36,0.3);border-radius:8px;padding:0.75rem 1rem;margin-bottom:0.5rem">`;
+    html += `<strong style="color:#fbbf24">📋 Застосовані правила (${appliedRules.length}):</strong><ul style="margin:0.4rem 0 0 1.2rem;padding:0;list-style:disc">`;
+    appliedRules.forEach(r => {
+        const affectedText = r.affected === 'adjusted' ? 'коригування' : `відфільтровано: ${r.affected}`;
+        html += `<li style="font-size:0.82rem;color:var(--text-secondary);margin:2px 0">${escapeHtml(r.rule)} <span style="opacity:0.7">(${affectedText})</span></li>`;
+    });
+    html += '</ul></div>';
+    container.innerHTML = html;
+}
+
+async function generateExplanation(results, method, appliedRules = []) {
     try {
-        const data = await api('/analysis/explain', { method: 'POST', body: { results, method, appliedRules: [] } });
+        const data = await api('/analysis/explain', { method: 'POST', body: { results, method, appliedRules } });
         document.getElementById('explanation-text').textContent = data.explanation;
     } catch (err) { document.getElementById('explanation-text').textContent = 'Не вдалося згенерувати пояснення'; }
 }
@@ -139,10 +157,16 @@ function renderScenarios(scenarios) {
     const container = document.getElementById('scenarios-list');
     if (!scenarios.length) { container.innerHTML = '<p class="empty-state">Збережених сценаріїв немає</p>'; return; }
     container.innerHTML = scenarios.map(s => `
-        <div class="rule-item"><div class="rule-text"><strong>${escapeHtml(s.name)}</strong>
-            ${s.description ? `<br><span style="font-size:0.75rem;color:var(--text-muted)">${escapeHtml(s.description)}</span>` : ''}
-            <br><span style="font-size:0.72rem;color:var(--text-muted)">${s.created_at}</span>
-        </div><div class="rule-actions"><button class="icon-btn danger" onclick="deleteScenarioItem(${s.id})">🗑️</button></div></div>
+        <div class="rule-item">
+            <input type="checkbox" class="scenario-checkbox" data-id="${s.id}" style="margin-right: 10px; width: 18px; height: 18px; cursor: pointer;">
+            <div class="rule-text"><strong>${escapeHtml(s.name)}</strong>
+                ${s.description ? `<br><span style="font-size:0.75rem;color:var(--text-muted)">${escapeHtml(s.description)}</span>` : ''}
+                <br><span style="font-size:0.72rem;color:var(--text-muted)">${s.created_at}</span>
+            </div>
+            <div class="rule-actions">
+                <button class="icon-btn danger" onclick="deleteScenarioItem(${s.id})">🗑️</button>
+            </div>
+        </div>
     `).join('');
 }
 
@@ -160,6 +184,21 @@ document.getElementById('btn-save-scenario').addEventListener('click', async () 
             loadScenarios();
         } catch (err) { toast(err.message, 'error'); }
     });
+});
+
+document.getElementById('btn-compare-scenarios').addEventListener('click', async () => {
+    const selectedIds = Array.from(document.querySelectorAll('.scenario-checkbox:checked')).map(cb => parseInt(cb.dataset.id));
+    if (selectedIds.length < 2) {
+        toast('Оберіть принаймні 2 сценарії для порівняння', 'warning');
+        return;
+    }
+    try {
+        const results = await api('/scenarios/compare', { method: 'POST', body: { ids: selectedIds } });
+        renderComparisonResults(results);
+        document.getElementById('explanation-text').textContent = 'Порівняння обраних сценаріїв відображено у таблиці рейтингу. Ви можете побачити як змінюються позиції альтернатив залежно від обраного сценарію.';
+        toast('Порівняння сценаріїв завершено', 'success');
+        document.getElementById('card-ranking').scrollIntoView({ behavior: 'smooth' });
+    } catch (err) { toast(err.message, 'error'); }
 });
 
 window.deleteScenarioItem = async function(id) {

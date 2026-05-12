@@ -107,7 +107,8 @@ class AnalysisService {
         for (const id of scenarioIds) {
             const scenario = queryOne('SELECT * FROM scenarios WHERE id = ?', [id]);
             if (!scenario) continue;
-            results[scenario.name] = this.calculate('SAW', JSON.parse(scenario.weights_json));
+            const key = `${scenario.name} (ID: ${scenario.id})`;
+            results[key] = this.calculate('SAW', JSON.parse(scenario.weights_json));
         }
         return results;
     }

@@ -1,15 +1,31 @@
 const analysisService = require('../services/analysis.service');
+const rulesService = require('../services/rules.service');
 
 exports.calculate = (req, res) => {
     try {
         const { method, customWeights } = req.body;
-        res.json(analysisService.calculate(method, customWeights));
+        const rawResults = analysisService.calculate(method, customWeights);
+        const { results, appliedRules } = rulesService.applyRules(rawResults);
+        results.sort((a, b) => b.score - a.score);
+        results.forEach((r, i) => r.rank = i + 1);
+        res.json({ results, appliedRules });
     } catch (e) { res.status(400).json({ error: e.message }); }
 };
 
 exports.calculateAll = (req, res) => {
-    try { res.json(analysisService.calculateAllMethods(req.body.customWeights)); }
-    catch (e) { res.status(500).json({ error: e.message }); }
+    try {
+        const all = analysisService.calculateAllMethods(req.body.customWeights);
+        const methods = {};
+        const allAppliedRules = [];
+        for (const [method, rawResults] of Object.entries(all)) {
+            const { results, appliedRules } = rulesService.applyRules(rawResults);
+            results.sort((a, b) => b.score - a.score);
+            results.forEach((r, i) => r.rank = i + 1);
+            methods[method] = results;
+            if (appliedRules.length && !allAppliedRules.length) allAppliedRules.push(...appliedRules);
+        }
+        res.json({ methods, appliedRules: allAppliedRules });
+    } catch (e) { res.status(500).json({ error: e.message }); }
 };
 
 exports.sensitivity = (req, res) => {
